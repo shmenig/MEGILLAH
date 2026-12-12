@@ -1,0 +1,93 @@
+name: Build Offline Android APK & Play Store AAB
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Ensure persistent release keystore (enables in-place upgrades & Play Store)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          KS="android/app/masechet-megillah-release.jks"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$KS"
+          elif [ ! -f "$KS" ]; then
+            keytool -genkeypair -v -keystore "$KS" -alias megillah \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass megillah2026 -keypass megillah2026 \
+              -dname "CN=Masechet Megillah, O=Shmenig, C=IL"
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add "$KS"
+            git commit -m "Store persistent APK signing keystore for in-place upgrades [skip ci]"
+            git push
+          fi
+
+      - name: Copy web app and icons into Android project
+        run: |
+          mkdir -p android/app/src/main/assets/www
+          mkdir -p android/app/src/main/res/mipmap-xxxhdpi
+          cp index.html manifest.json android/app/src/main/assets/www/
+          cp -r assets android/app/src/main/assets/www/
+          cp assets/icons/icon-192.png android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          # Strip external Google Fonts links in the offline Android build
+          sed -i '/fonts\.googleapis\.com/d; /fonts\.gstatic\.com/d' android/app/src/main/assets/www/index.html
+
+      - name: Build signed Release APK & Play Store AAB
+        working-directory: android
+        env:
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+        run: |
+          VCODE=$((100 + GITHUB_RUN_NUMBER))
+          VNAME="1.${GITHUB_RUN_NUMBER}"
+          gradle assembleRelease bundleRelease -PvCode=$VCODE -PvName=$VNAME
+
+      - name: Copy build outputs
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk masechet-megillah-offline.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab masechet-megillah-playstore.aab
+
+      - name: Upload APK & AAB artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: masechet-megillah-android-release
+          path: |
+            masechet-megillah-offline.apk
+            masechet-megillah-playstore.aab
+
+      - name: Publish latest APK & AAB release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: שינון מגילה — אפליקציית אנדרואיד אופליין (APK + Google Play AAB)
+          body: |
+            - **masechet-megillah-offline.apk** — גרסת אנדרואיד 100% אופליין חתומה (ללא הרשאת אינטרנט) למכשירים כשרים, חצי־טאץ' ואנדרואיד מסונן. תומכת בשדרוג גרסה ישיר בלי למחוק ובגיבוי/שחזור קבצים.
+            - **masechet-megillah-playstore.aab** — חבילת Android App Bundle (targetSdk 35) מוכנה להעלאה ל־Google Play Console.
+          files: |
+            masechet-megillah-offline.apk
+            masechet-megillah-playstore.aab
+          overwrite_files: true

@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.shmenig.megillah'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.shmenig.megillah'
+        minSdk 23
+        targetSdk 35
+        versionCode(project.hasProperty('vCode') ? vCode.toInteger() : 100)
+        versionName(project.hasProperty('vName') ? vName : '1.0')
+    }
+
+    signingConfigs {
+        release {
+            def ksFile = file('masechet-megillah-release.jks')
+            if (ksFile.exists()) {
+                storeFile ksFile
+                storePassword System.getenv('KEYSTORE_PASS') ?: 'megillah2026'
+                keyAlias System.getenv('KEY_ALIAS') ?: 'megillah'
+                keyPassword System.getenv('KEY_PASS') ?: 'megillah2026'
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (file('masechet-megillah-release.jks').exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

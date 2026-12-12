@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "שינון מסכת מגילה בע\"פ",
+  "short_name": "שינון מגילה",
+  "description": "שינון מסכת מגילה בעל פה: לימוד, בחינה עצמית וחזרות מרווחות — גם אופליין",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "dir": "rtl",
+  "lang": "he",
+  "background_color": "#f7f6f2",
+  "theme_color": "#0f6b5e",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
